@@ -1,4 +1,5 @@
 "use client";
+export const dynamic = "force-dynamic";
 import Header from "@/components/Header";
 import Card from "@/components/Card";
 import Button from "@/components/Button";

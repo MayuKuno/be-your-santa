@@ -10,6 +10,7 @@ export default function Header() {
         <nav className="space-x-4 text-sm text-gray-600">
           <Link href="/">Home</Link>
           <Link href="/group/create">Create Group</Link>
+          <Link href="/groups">My Groups</Link>
         </nav>
       </div>
     </header>

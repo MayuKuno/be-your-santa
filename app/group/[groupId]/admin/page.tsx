@@ -1,40 +1,43 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
 import Header from "@/components/Header";
 import Card from "@/components/Card";
+import JoinModal from "@/components/JoinModal";
+import Link from "next/link";
+
 import {
   getGroup,
+  addMember,
   runMatching,
   updateGroupRules,
-  addMember,
+  getMember
 } from "@/lib/storage";
-import { useState, useEffect } from "react";
 
 export default function AdminPage() {
   const { groupId } = useParams();
   const router = useRouter();
-
   const group = getGroup(groupId);
 
-  if (!group) return <p>Group not found</p>;
-
+  const [showJoinModal, setShowJoinModal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [resultWarning, setResultWarning] = useState(false);
+  const [showResults, setShowResults] = useState(false);
 
-  // Owner join form
-  const [ownerName, setOwnerName] = useState("");
-  const [ownerLikes, setOwnerLikes] = useState("");
-  const [ownerDislikes, setOwnerDislikes] = useState("");
+  const [myId, setMyId] = useState<string | null>(null);
 
-  const [resultVisible, setResultVisible] = useState(false);
-
-  // Editable group rules  
   const [tempRules, setTempRules] = useState({
     budget: "",
     prohibited: "",
     style: "",
-    notes: ""
+    notes: "",
   });
+
+  useEffect(() => {
+    setMyId(localStorage.getItem("bys-current-member"));
+  }, []);
 
   useEffect(() => {
     if (group?.rules) {
@@ -45,8 +48,11 @@ export default function AdminPage() {
         notes: group.rules.notes || "",
       });
     }
-  }, [group]);
+  }, []);
 
+  if (!group) return <p>Group not found</p>;
+
+  const isMember = myId && group.members.some((m) => m.id === myId);
   const inviteUrl = `${window.location.origin}/group/${groupId}/join`;
 
   const handleCopy = async () => {
@@ -55,85 +61,151 @@ export default function AdminPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleMatching = () => {
-    runMatching(groupId);
-    alert("Matching completed!");
+  const handleMailInvite = () => {
+    if (!inviteEmail) {
+      alert("Please enter an email address.");
+      return;
+    }
+
+    const subject = encodeURIComponent("You're invited to join a Secret Santa group!");
+    const body = encodeURIComponent(
+      `Hi!\n\nYou have been invited to join the Secret Santa group: ${group.name}\n\n` +
+      `Join using this link:\n${inviteUrl}\n\n` +
+      `Gift Exchange Date: ${group.date}\n\n` +
+      `Happy gifting! 🎁`
+    );
+
+    const mailto = `mailto:${inviteEmail}?subject=${subject}&body=${body}`;
+
+    // aタグで確実にトリガー
+    const link = document.createElement("a");
+    link.href = mailto;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
-  const toggleResult = () => {
-    const ok = confirm(
-      "This will show all assignment results to the admin.\n\n" +
-      "If you are also a participant, it may spoil the surprise.\n" +
-      "Do you want to proceed?"
+
+  const handleJoinSubmit = ({ name, likes, dislikes }) => {
+    addMember(
+      groupId,
+      { realName: name, likes, dislikes, notes: "" },
+      group.ownerId
     );
-    if (ok) setResultVisible(true);
+    setShowJoinModal(false);
+    router.refresh();
   };
+
+  const canMatch = group.members.length >= 2;
 
   return (
     <>
       <Header />
       <main className="max-w-3xl mx-auto px-4 py-10 space-y-6">
 
-        <h1 className="text-2xl font-bold mb-4">Admin Dashboard</h1>
+        {/* HEADER */}
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
 
-        {/* --- Group Info --- */}
+          <div className="flex gap-2">
+            <Link
+              href={`/group/${groupId}`}
+              className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded shadow hover:bg-blue-700"
+            >
+              Group Details
+            </Link>
+
+            {isMember && (
+              <Link
+                href={`/group/${groupId}/mypage`}
+                className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded shadow hover:bg-blue-700"
+              >
+                My Page
+              </Link>
+            )}
+          </div>
+        </div>
+
+
+        {/* =====================
+            Group Summary
+        ====================== */}
         <Card>
-          <p className="text-gray-500 text-sm mb-2">Group Name</p>
-          <h2 className="text-xl font-semibold">{group.name}</h2>
+          <h2 className="text-lg font-semibold mb-3">Group Summary</h2>
+
+          <p><strong>Name:</strong> {group.name}</p>
+          <p><strong>Description:</strong> {group.desc}</p>
+          <p><strong>Gift Exchange Date:</strong> {group.date}</p>
         </Card>
 
-        {/* --- Owner self-join --- */}
-        {!group.members.find(m => m.id === group.ownerId) && (
-          <Card>
-            <h3 className="text-lg font-semibold mb-3">Would you like to join as a participant?</h3>
-
-            <label className="block mb-2 font-medium">Name</label>
-            <input
-              value={ownerName}
-              onChange={(e) => setOwnerName(e.target.value)}
-              className="w-full border px-3 py-2 rounded mb-3"
-            />
-
-            <label className="block mb-2 font-medium">Things you like</label>
-            <textarea
-              value={ownerLikes}
-              onChange={(e) => setOwnerLikes(e.target.value)}
-              className="w-full border px-3 py-2 rounded mb-3"
-            />
-
-            <label className="block mb-2 font-medium">Things you dislike</label>
-            <textarea
-              value={ownerDislikes}
-              onChange={(e) => setOwnerDislikes(e.target.value)}
-              className="w-full border px-3 py-2 rounded mb-3"
-            />
-
-            <button
-              onClick={() => {
-                addMember(
-                  groupId,
-                  {
-                    realName: ownerName,
-                    likes: ownerLikes,
-                    dislikes: ownerDislikes,
-                    notes: ""
-                  },
-                  group.ownerId
-                );
-
-                alert("You have been added as a participant!");
-                router.refresh();
-              }}
-              className="w-full bg-blue-600 text-white py-2 rounded"
-            >
-              Join the group
-            </button>
-          </Card>
-        )}
-
-        {/* --- Member List --- */}
+        {/* =====================
+            Group Rules
+        ====================== */}
         <Card>
-          <h3 className="text-lg font-semibold mb-3">Members</h3>
+          <h3 className="text-lg font-semibold mb-3">Group Rules</h3>
+
+          <label className="block text-sm mb-1">Budget</label>
+          <input
+            value={tempRules.budget}
+            onChange={(e) => setTempRules({ ...tempRules, budget: e.target.value })}
+            className="w-full border px-3 py-2 rounded mb-3"
+          />
+
+          <label className="block text-sm mb-1">Restrictions</label>
+          <textarea
+            value={tempRules.prohibited}
+            onChange={(e) =>
+              setTempRules({ ...tempRules, prohibited: e.target.value })
+            }
+            className="w-full border px-3 py-2 rounded mb-3"
+          />
+
+          <label className="block text-sm mb-1">Exchange Method</label>
+          <input
+            value={tempRules.style}
+            onChange={(e) =>
+              setTempRules({ ...tempRules, style: e.target.value })
+            }
+            className="w-full border px-3 py-2 rounded mb-3"
+          />
+
+          <label className="block text-sm mb-1">Notes</label>
+          <textarea
+            value={tempRules.notes}
+            onChange={(e) =>
+              setTempRules({ ...tempRules, notes: e.target.value })
+            }
+            className="w-full border px-3 py-2 rounded mb-3"
+          />
+
+          <button
+            onClick={() => {
+              updateGroupRules(groupId, tempRules);
+              alert("Rules updated!");
+            }}
+            className="w-full bg-blue-600 text-white py-2 rounded"
+          >
+            Save Rules
+          </button>
+        </Card>
+
+        {/* =====================
+            Members
+        ====================== */}
+        <Card>
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="text-lg font-semibold">Members</h3>
+
+            {!isMember && (
+              <button
+                className="text-sm bg-blue-600 text-white px-3 py-1 rounded"
+                onClick={() => setShowJoinModal(true)}
+              >
+                Join as Participant
+              </button>
+            )}
+          </div>
 
           {group.members.length === 0 ? (
             <p className="text-gray-500">No members yet</p>
@@ -153,10 +225,13 @@ export default function AdminPage() {
           )}
         </Card>
 
-        {/* --- Invite Link --- */}
+        {/* =====================
+            Invite Link + Email
+        ====================== */}
         <Card>
-          <h3 className="text-lg font-semibold mb-3">Invite Link</h3>
-          <div className="flex gap-2">
+          <h3 className="text-lg font-semibold mb-3">Invite</h3>
+
+          <div className="flex gap-2 mb-4">
             <input
               type="text"
               value={inviteUrl}
@@ -170,91 +245,92 @@ export default function AdminPage() {
               {copied ? "Copied ✔" : "Copy"}
             </button>
           </div>
+
+          <h4 className="text-sm font-medium mb-1">Invite by Email</h4>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="example@email.com"
+              className="flex-1 border px-3 py-2 rounded"
+            />
+
+            <button
+              onClick={handleMailInvite}
+              className="px-4 py-2 bg-green-600 text-white rounded"
+            >
+              Send
+            </button>
+
+          </div>
         </Card>
 
-        {/* --- Matching --- */}
+        {/* =====================
+            Matching
+        ====================== */}
         <Card>
           <h3 className="text-lg font-semibold mb-3">Matching</h3>
 
           <button
-            onClick={handleMatching}
-            className="w-full bg-green-600 text-white py-2 rounded"
+            disabled={!canMatch}
+            onClick={() => runMatching(groupId)}
+            className={`w-full py-2 rounded text-white 
+              ${canMatch ? "bg-green-600" : "bg-gray-400 cursor-not-allowed"}`}
           >
-            Run Matching
+            {canMatch ? "Run Matching" : "Need at least 2 members"}
           </button>
 
           <button
-            onClick={toggleResult}
+            onClick={() => setResultWarning(!resultWarning)}
             className="w-full bg-gray-700 text-white py-2 rounded mt-3"
           >
-            View Results (Admin Only)
+            View Results
           </button>
 
-          {resultVisible && (
+          {/* Custom Warning */}
+          {resultWarning && !showResults && (
+            <div className="mt-4 p-3 bg-yellow-50 border border-yellow-300 rounded">
+              <p className="text-yellow-700">
+                Viewing results will spoil the surprise if you are also a participant.
+              </p>
+              <button
+                className="mt-3 px-3 py-1 bg-yellow-600 text-white rounded"
+                onClick={() => setShowResults(true)}
+              >
+                I understand. Show results.
+              </button>
+            </div>
+          )}
+
+          {/* Assignment Results */}
+          {showResults && (
             <div className="mt-4 p-3 bg-gray-100 rounded">
               <h4 className="font-semibold mb-2">Assignment Results</h4>
               <ul className="space-y-1">
-                {Object.entries(group.assignments).map(([giver, receiver]) => (
-                  <li key={giver}>
-                    🎁 {giver} → <strong>{receiver}</strong>
-                  </li>
-                ))}
+                {Object.entries(group.assignments).map(([giverId, receiverId]) => {
+                  const giver = getMember(groupId, giverId)?.realName || giverId;
+                  const receiver = getMember(groupId, receiverId)?.realName || receiverId;
+
+                  return (
+                    <li key={giverId}>
+                      🎁 {giver} → <strong>{receiver}</strong>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
         </Card>
-
-        {/* --- Rule Editor --- */}
-        <Card>
-          <h3 className="text-lg font-semibold mb-3">Group Rules</h3>
-
-          <label className="block mb-1 text-sm">Budget</label>
-          <input
-            value={tempRules.budget}
-            onChange={(e) =>
-              setTempRules({ ...tempRules, budget: e.target.value })
-            }
-            className="w-full border px-3 py-2 rounded mb-3"
-          />
-
-          <label className="block mb-1 text-sm">Restrictions</label>
-          <textarea
-            value={tempRules.prohibited}
-            onChange={(e) =>
-              setTempRules({ ...tempRules, prohibited: e.target.value })
-            }
-            className="w-full border px-3 py-2 rounded mb-3"
-          />
-
-          <label className="block mb-1 text-sm">Exchange Method</label>
-          <input
-            value={tempRules.style}
-            onChange={(e) =>
-              setTempRules({ ...tempRules, style: e.target.value })
-            }
-            className="w-full border px-3 py-2 rounded mb-3"
-          />
-
-          <label className="block mb-1 text-sm">Notes</label>
-          <textarea
-            value={tempRules.notes}
-            onChange={(e) =>
-              setTempRules({ ...tempRules, notes: e.target.value })
-            }
-            className="w-full border px-3 py-2 rounded mb-3"
-          />
-
-          <button
-            onClick={() => {
-              updateGroupRules(groupId, tempRules);
-              alert("Rules updated!");
-            }}
-            className="w-full bg-blue-600 text-white py-2 rounded"
-          >
-            Save Rules
-          </button>
-        </Card>
       </main>
+
+      {/* Join Modal */}
+      {showJoinModal && (
+        <JoinModal
+          onClose={() => setShowJoinModal(false)}
+          onSubmit={handleJoinSubmit}
+        />
+      )}
     </>
   );
 }

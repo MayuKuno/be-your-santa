@@ -52,7 +52,7 @@ export function createGroup(name: string, desc: string, date: string) {
   const groups = loadGroups();
   const id = Math.random().toString(36).slice(2, 10);
 
-  const ownerId = "usr_" + Math.random().toString(36).slice(2, 10);
+  const ownerId = getOrCreateUserId();
   localStorage.setItem("bys-current-user", ownerId);
 
   groups[id] = {
@@ -87,7 +87,13 @@ export function addMember(
   const g = groups[groupId];
   if (!g) return;
 
-  const id = memberId || "usr_" + Math.random().toString(36).slice(2, 10);
+  const id = memberId || getOrCreateUserId();
+  localStorage.setItem("bys-current-member", id);
+
+  const existing = g.members.find((m) => m.id === id);
+  if (existing) {
+    return id;
+  }
 
   const newMember: Member = {
     id,
@@ -165,3 +171,27 @@ export function updateGroupRules(groupId: string, rules: any) {
 export function getGroup(groupId: string) {
   return loadGroups()[groupId];
 }
+
+export function getAllGroups() {
+  const raw = localStorage.getItem("bys-groups");
+  if (!raw) return [];
+
+  const obj = JSON.parse(raw);
+
+  return Object.values(obj);
+}
+
+
+export function getOrCreateUserId() {
+  return "usr_" + Math.random().toString(36).slice(2, 10);
+}
+
+// export function getOrCreateUserId() {
+//   if (typeof window === "undefined") return null;
+//   let uid = localStorage.getItem("bys-user-id");
+//   if (!uid) {
+//     uid = "usr_" + Math.random().toString(36).slice(2, 10);
+//     localStorage.setItem("bys-user-id", uid);
+//   }
+//   return uid;
+// }

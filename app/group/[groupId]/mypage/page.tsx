@@ -52,10 +52,6 @@ export default function MyAssignmentPage() {
       <Header title="My Page" />
 
       <main className="max-w-xl mx-auto px-4 py-10 space-y-6">
-
-        {/* ------------------------------
-            Gift Recipient
-        ------------------------------ */}
         <Card>
           <h2 className="text-xl font-bold mb-4">Your Gift Recipient 🎁</h2>
 
@@ -84,25 +80,27 @@ export default function MyAssignmentPage() {
               </button>
             </div>
           ) : (
-            // Reveal 済み → 相手情報表示
             <div className="space-y-2 fade-in">
               <p><strong>Name:</strong> {receiver.realName}</p>
               <p><strong>Likes:</strong> {receiver.likes}</p>
               <p><strong>Dislikes:</strong> {receiver.dislikes}</p>
-
               <Link
                 href={`/group/${groupId}/chat/give`}
-                className="text-blue-600 underline inline-block mt-3"
+                className="
+                  inline-flex items-center gap-2
+                  mt-4 px-4 py-2
+                  rounded-full
+                  border border-blue-600
+                  text-blue-600 font-medium
+                  hover:bg-blue-50
+                  transition
+                "
               >
-                Chat with your recipient
+                💬 Chat anonymously with {receiver.realName}
               </Link>
             </div>
           )}
         </Card>
-
-        {/* ------------------------------
-            Secret Santa (no reveal)
-        ------------------------------ */}
         <Card>
           <h2 className="text-xl font-bold mb-4">Your Secret Santa 🎅</h2>
 
@@ -115,14 +113,21 @@ export default function MyAssignmentPage() {
                 Your Santa will use your preferences below to choose the perfect gift!
               </p>
 
-              {/* --- Editable Profile for Santa --- */}
               <EditableForSanta groupId={groupId} myId={myId} />
               
               <Link
                 href={`/group/${groupId}/chat/receive`}
-                className="text-blue-600 underline inline-block mt-4"
+                className="
+                  inline-flex items-center gap-2
+                  mt-4 px-4 py-2
+                  rounded-full
+                  border border-blue-600
+                  text-blue-600 font-medium
+                  hover:bg-blue-50
+                  transition
+                "
               >
-                View messages from your Santa
+                💬 Chat with your Santa
               </Link>
             </>
           )}
@@ -130,17 +135,24 @@ export default function MyAssignmentPage() {
 
 
         {/* Back */}
-        <Link href={`/group/${groupId}`} className="text-blue-600 underline inline-block">
-          ← Back to Group Details
+        <Link
+          href={`/group/${groupId}`}
+          className="
+            inline-flex items-center gap-2
+            text-sm font-medium text-gray-600
+            hover:text-gray-900
+            transition
+          "
+        >
+          <span className="text-lg">←</span>
+          Back to Group Details
         </Link>
       </main>
 
-      {/* Reveal Modal */}
       {showModal && receiver && (
         <MatchModal receiver={receiver} onClose={handleCloseModal} />
       )}
 
-      {/* Fade-in animation */}
       <style jsx>{`
         .fade-in {
           animation: fadeIn 0.6s ease;
